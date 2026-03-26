@@ -12,10 +12,7 @@ export interface ViesValidationResponse {
 export class ViesServerError extends Error {
   public soapResponse?: string;
 
-  constructor(
-    message?: string,
-    soapResponse?: string
-  ) {
+  constructor(message?: string, soapResponse?: string) {
     super(message);
     Object.setPrototypeOf(this, new.target.prototype);
     this.soapResponse = soapResponse;
@@ -25,7 +22,10 @@ export class ViesServerError extends Error {
 export class ViesClientError extends Error {
   public soapResponse: string;
 
-  constructor(public message: string, soapResponse: string) {
+  constructor(
+    public message: string,
+    soapResponse: string,
+  ) {
     super(message);
     Object.setPrototypeOf(this, ViesClientError.prototype);
     this.soapResponse = soapResponse;
@@ -53,7 +53,7 @@ export enum CountryCodes {
   Finland = "FI",
   France = "FR",
   Germany = "DE",
-  Greece = "EL",
+  Greece = "GR",
   Hungary = "HU",
   Ireland = "IE",
   Italy = "IT",
@@ -69,7 +69,7 @@ export enum CountryCodes {
   Slovenia = "SI",
   Spain = "ES",
   Sweden = "SE",
-  NorthernIreland = "XI"
+  NorthernIreland = "XI",
 }
 
 const getReadableErrorMsg = function (faultstring: string): string {
@@ -95,11 +95,11 @@ const getReadableErrorMsg = function (faultstring: string): string {
 
 const parseField = (
   soapMessage: string,
-  fieldName: string
+  fieldName: string,
 ): string | undefined => {
   const regex = new RegExp(
     `<${fieldName}>\((\.|\\s)\*?\)</${fieldName}>`,
-    "gm"
+    "gm",
   );
   const match = regex.exec(soapMessage);
   return match ? match[1] : undefined;
@@ -113,10 +113,7 @@ const parseSoapResponse = (soapMessage: string): ViesValidationResponse => {
   if (hasFault(soapMessage)) {
     const faultString = parseField(soapMessage, "faultstring");
 
-    throw new ViesServerError(
-      faultString,
-      soapMessage
-    );
+    throw new ViesServerError(faultString, soapMessage);
   } else {
     const countryCode = parseField(soapMessage, "ns2:countryCode");
     const vatNumber = parseField(soapMessage, "ns2:vatNumber");
@@ -127,7 +124,7 @@ const parseSoapResponse = (soapMessage: string): ViesValidationResponse => {
     if (!countryCode || vatNumber === undefined || !requestDate || !valid) {
       throw new ViesClientError(
         `Failed to parse vat validation info from VIES response`,
-        soapMessage
+        soapMessage,
       );
     }
 
@@ -137,7 +134,7 @@ const parseSoapResponse = (soapMessage: string): ViesValidationResponse => {
       requestDate,
       valid: valid === "true",
       name: parseField(soapMessage, "ns2:name"),
-      address: parseField(soapMessage, "ns2:address")?.replace(/\n/g, ", ")
+      address: parseField(soapMessage, "ns2:address")?.replace(/\n/g, ", "),
     };
   }
 };
@@ -150,13 +147,13 @@ const headers = {
   "Accept-Encoding": "none",
   "Accept-Charset": "utf-8",
   Connection: "close",
-  Host: "ec.europa.eu"
+  Host: "ec.europa.eu",
 };
 
 const validateVat = async (
   countryCode: CountryCodes | string,
   vatNumber: string,
-  serviceUrl: string = VAT_SERVICE_URL
+  serviceUrl: string = VAT_SERVICE_URL,
 ): Promise<ViesValidationResponse> => {
   const xml = soapBodyTemplate
     .replace("_country_code_placeholder_", countryCode)
@@ -170,7 +167,7 @@ const validateVat = async (
     mode: "cors", // no-cors, *cors, same-origin
     cache: "no-cache", // *default, no-cache, reload, force-cache, only-if-cached
     credentials: "same-origin", // include, *same-origin, omit
-    body: xml // body data type must match "Content-Type" header
+    body: xml, // body data type must match "Content-Type" header
   });
 
   return parseSoapResponse(await response.text());
